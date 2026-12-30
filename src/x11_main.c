@@ -32,9 +32,9 @@ static bool allocate_shm_buffer(Display *display, Visual *visual, unsigned int w
 static void free_shm_buffer(Display *display);
 static double now_seconds(void);
 
-static void scale_and_swizzle(
-    const uint8_t *src_rgba,
-    uint32_t *dst_bgra,
+static void scale(
+    const uint32_t *src,
+    uint32_t *dst,
     size_t src_w,
     size_t src_h,
     size_t dst_w,
@@ -145,8 +145,8 @@ int main(int argc, char **argv) {
         game_render(&game_state, &game_frame_buffer);
 
         if (shm_pixels) {
-            scale_and_swizzle(
-                (const uint8_t *)game_frame_buffer.pixels,
+            scale(
+                game_frame_buffer.pixels,
                 shm_pixels,
                 GAME_WIDTH,
                 GAME_HEIGHT,
@@ -282,31 +282,21 @@ static double now_seconds(void) {
     return (double)t.tv_sec + (double)t.tv_nsec / 1e9;
 }
 
-// Nearest neighbour scaler and colour swizzler (RGBA -> BGRA)
-static void scale_and_swizzle(
-    const uint8_t *src_rgba,
-    uint32_t *dst_bgra,
+// Nearest neighbour scaler
+static void scale(
+    const uint32_t *src, // game buffer
+    uint32_t *dst, // window buffer
     size_t src_w,
     size_t src_h,
     size_t dst_w,
     size_t dst_h) {
-    const uint32_t x_ratio = (uint32_t)(((src_w) << 16) / dst_w) + 1;
-    const uint32_t y_ratio = (uint32_t)(((src_h) << 16) / dst_h) + 1;
-
     for (size_t y = 0; y < dst_h; y++) {
-        const uint32_t src_y = (uint32_t)((y * y_ratio) >> 16);
-        const uint8_t *src_row = &src_rgba[src_y * src_w * 4];
-        uint32_t *dst_row = &dst_bgra[y * dst_w];
+        const uint32_t *src_row = &src[((y * src_h) / dst_h) * src_w];
+        uint32_t *dst_row = &dst[y * dst_w];
 
         for (size_t x = 0; x < dst_w; x++) {
-            const uint32_t src_x = (uint32_t)((x * x_ratio) >> 16);
-            const uint8_t *pixel = &src_row[src_x * 4];
-
-            const uint8_t r = pixel[0];
-            const uint8_t g = pixel[1];
-            const uint8_t b = pixel[2];
-
-            dst_row[x] = ((uint32_t)r << 16) | ((uint32_t)g << 8) | b;
+            size_t src_column = (x * src_w) / dst_w;
+            dst_row[x] = src_row[src_column];
         }
     }
 }
