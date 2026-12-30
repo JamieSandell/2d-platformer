@@ -40,6 +40,8 @@ static void scale(
     size_t dst_w,
     size_t dst_h);
 
+static void swizzle_rgba_to_bgra(uint32_t *pixels, size_t count);
+
 static void sleep_until(double target);
 
 int main(int argc, char **argv) {
@@ -145,6 +147,8 @@ int main(int argc, char **argv) {
         game_render(&game_state, &game_frame_buffer);
 
         if (shm_pixels) {
+            swizzle_rgba_to_bgra(game_frame_buffer.pixels, GAME_WIDTH * GAME_HEIGHT);
+
             scale(
                 game_frame_buffer.pixels,
                 shm_pixels,
@@ -308,5 +312,15 @@ static void sleep_until(double target) {
         ts.tv_sec = (time_t)remaining;
         ts.tv_nsec = (long)((remaining - (double)ts.tv_sec) * 1e9);
         nanosleep(&ts, NULL);
+    }
+}
+
+static void swizzle_rgba_to_bgra(uint32_t *pixels, size_t count) {
+    for (size_t current_pixel = 0; current_pixel < count; ++current_pixel) {
+        uint32_t rgba = *(pixels + current_pixel);
+        uint32_t bgra = ((rgba << 16) & 0x00FF0000) | // shift red into position (little endian)
+                        ((rgba >> 16) & 0x000000FF) | // shift blue into position
+                        (rgba & 0xFF00FF00); // green and alpha stay as they are
+        *(pixels + current_pixel) = bgra;
     }
 }

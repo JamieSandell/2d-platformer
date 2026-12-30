@@ -13,8 +13,7 @@ const size_t GAME_BYTES_PER_PIXEL = 4;
 void game_update(GameState *state) {
     state->frame++;
 
-    // Move one row every 6 frames (about 10 steps per second at 60 fps)
-    if (state->frame % 6 == 0) {
+    if (state->frame % 60 == 0) {
         state->scroll_offset++;
     }
 }
